@@ -1,17 +1,19 @@
 services:
   auth:
-     build:
+    build:
        context: .
        dockerfile: Dockerfile
-     image: fieldlink-auth:local
-     container_name: fieldlink-auth
-     restart: unless-stopped
-     init: true
-     networks:
-       - linkptt
-       - databases
-       - cloudflare
-     environment:
+    image: fieldlink-auth:local
+    container_name: fieldlink-auth
+    restart: unless-stopped
+    init: true
+    networks:
+      - linkptt
+      - databases
+      - cloudflare
+    env_file:
+      - .env
+    environment:
        NODE_ENV: production
        HOST: "0.0.0.0"
        PORT: "3000"
@@ -20,13 +22,13 @@ services:
        BETTER_AUTH_URL: ${BETTER_AUTH_URL}
        BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
        DATABASE_URL: ${DATABASE_URL}
-     ports:
-       - "7779:3000"
-     security_opt:
-       - no-new-privileges:true
-     cap_drop:
-       - ALL
-     stop_grace_period: 15s
+    ports:
+      - "7779:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 15s
 
 networks:
   linkptt:
