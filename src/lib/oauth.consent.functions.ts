@@ -25,27 +25,45 @@ export const getOAuthConsentDetails = createServerFn({
     return { search: input.search };
   })
   .handler(async ({ data }) => {
+
     const rawSearch = data.search.startsWith("?")
       ? data.search.slice(1)
       : data.search;
 
-    const params = new URLSearchParams(data.search);
+    const params = new URLSearchParams(rawSearch);
 
-    const baParamValue = params.get("ba_param");
+    // O TanStack pode transformar os ba_param repetidos em um array JSON.
+    // Precisamos recuperar a representação original esperada pelo Better Auth.
+    const baParamValues = params.getAll("ba_param");
 
     let signedParameterNames: string[];
 
     try {
-      const parsed: unknown = JSON.parse(baParamValue ?? "");
-
       if (
-        !Array.isArray(parsed) ||
-        !parsed.every((item): item is string => typeof item === "string")
+        baParamValues.length === 1 &&
+        baParamValues[0].trimStart().startsWith("[")
       ) {
-        throw new Error("Invalid ba_param");
+        const parsed: unknown = JSON.parse(baParamValues[0]);
+
+        if (
+          !Array.isArray(parsed) ||
+          !parsed.every(
+            (item): item is string => typeof item === "string",
+          )
+        ) {
+          throw new Error("Invalid ba_param");
+        }
+
+        signedParameterNames = parsed;
+      } else {
+        // Compatibilidade com a representação original:
+        // ba_param=client_id&ba_param=exp&...
+        signedParameterNames = baParamValues;
       }
 
-      signedParameterNames = parsed;
+      if (signedParameterNames.length === 0) {
+        throw new Error("Missing ba_param");
+      }
     } catch {
       return {
         status: "invalid" as const,
@@ -53,11 +71,32 @@ export const getOAuthConsentDetails = createServerFn({
       };
     }
 
-    const signedKeys = new Set(["sig", "ba_param", ...signedParameterNames]);
+    // Reconstrói os ba_param como parâmetros individuais.
+    const restoredParams = new URLSearchParams(params);
 
-    const signedQuery = new URLSearchParams(
-      [...params].filter(([key]) => signedKeys.has(key)),
-    ).toString();
+    restoredParams.delete("ba_param");
+
+    for (const parameterName of signedParameterNames) {
+      restoredParams.append("ba_param", parameterName);
+    }
+
+    // Reproduz a mesma seleção utilizada por buildSignedOAuthQuery
+    // na implementação do Better Auth 1.7.30.
+    const signedKeys = new Set(signedParameterNames);
+
+    const signedParams = new URLSearchParams();
+
+    for (const [key, value] of restoredParams.entries()) {
+      if (
+        key === "sig" ||
+        key === "ba_param" ||
+        signedKeys.has(key)
+      ) {
+        signedParams.append(key, value);
+      }
+    }
+
+    const signedQuery = signedParams.toString();
 
     const { secretConfig } = await auth.$context;
 
@@ -66,12 +105,13 @@ export const getOAuthConsentDetails = createServerFn({
       secretConfig as string,
     );
 
+    const reconstructedParams = new URLSearchParams(signedQuery);
+
     console.info("[OAUTH CONSENT VALIDATION]", {
-      signedParameterNames,
-      includedSignedParameters: [...params.keys()].filter((key) =>
-        signedKeys.has(key),
-      ),
-      expirationIncludedInSignature: signedKeys.has("exp") && params.has("exp"),
+      baParamCount: reconstructedParams.getAll("ba_param").length,
+      baParamValues: reconstructedParams.getAll("ba_param"),
+      hasSignature: reconstructedParams.has("sig"),
+      hasExpiration: reconstructedParams.has("exp"),
       signatureValid,
     });
 
@@ -81,6 +121,7 @@ export const getOAuthConsentDetails = createServerFn({
         message: "A assinatura da solicitação OAuth não é válida.",
       };
     }
+
 
     const verifiedParams = new URLSearchParams(signedQuery);
 

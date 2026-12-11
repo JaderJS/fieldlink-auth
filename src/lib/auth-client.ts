@@ -6,8 +6,4 @@ export const authClient = createAuthClient({
   plugins: [oauthProviderClient()],
 });
 
-export const getAuthClient = createClientOnlyFn(async () => {
-  const { authClient } = await import("./auth.client");
-
-  return authClient;
-});
+export const getAuthClient = createClientOnlyFn(() => authClient);

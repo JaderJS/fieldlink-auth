@@ -17,7 +17,7 @@ import {
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 
-import { getAuthClient } from "#/lib/auth.client";
+import { getAuthClient } from "#/lib/auth-client";
 
 export const Route = createFileRoute("/sign-in")({
   component: SignInPage,

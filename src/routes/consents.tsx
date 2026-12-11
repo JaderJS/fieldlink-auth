@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "#/components/ui/card";
 
-import { getAuthClient } from "#/lib/auth.client";
+import { getAuthClient } from "#/lib/auth-client";
 import { getOAuthConsentDetails } from "#/lib/oauth.consent.functions";
 
 export const Route = createFileRoute("/consents")({

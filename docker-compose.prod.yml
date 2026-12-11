@@ -1,0 +1,40 @@
+services:
+  auth:
+     build:
+       context: .
+       dockerfile: Dockerfile
+     image: fieldlink-auth:local
+     container_name: fieldlink-auth
+     restart: unless-stopped
+     init: true
+     networks:
+       - linkptt
+       - databases
+       - cloudflare
+     environment:
+       NODE_ENV: production
+       HOST: "0.0.0.0"
+       PORT: "3000"
+       LINKPTT_RESOURCE: ${LINKPTT_RESOURCE:-"https://linkptt.fieldlink.net.br"}
+       IDENTITY_ADMIN_USER_IDS: ${IDENTITY_ADMIN_USER_IDS}
+       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+       DATABASE_URL: ${DATABASE_URL}
+     ports:
+       - "7779:3000"
+     security_opt:
+       - no-new-privileges:true
+     cap_drop:
+       - ALL
+     stop_grace_period: 15s
+
+networks:
+  linkptt:
+    name: linkptt
+    external: true
+  databases:
+    name: databases
+    external: true
+  cloudflare:
+    name: cloudflare
+    external: true

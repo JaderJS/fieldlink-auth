@@ -16,7 +16,7 @@ import {
 } from "#/components/ui/card";
 import { Separator } from "#/components/ui/separator";
 
-import { getAuthClient } from "#/lib/auth.client";
+import { getAuthClient } from "#/lib/auth-client";
 import { getSession } from "#/lib/auth.functions";
 
 export const Route = createFileRoute("/account")({

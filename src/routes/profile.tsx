@@ -1,9 +1,5 @@
-import { useState, type FormEvent } from "react";
-import {
-  createFileRoute,
-  Link,
-  redirect,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -17,7 +13,7 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 
 import { getSession } from "#/lib/auth.functions";
-import { getAuthClient } from "#/lib/auth.client";
+import { getAuthClient } from "#/lib/auth-client";
 
 export const Route = createFileRoute("/profile")({
   beforeLoad: async () => {
@@ -130,9 +126,7 @@ function ProfilePage() {
       setNewPassword("");
       setConfirmation("");
 
-      setPasswordSuccess(
-        "Senha alterada. As demais sessões foram encerradas.",
-      );
+      setPasswordSuccess("Senha alterada. As demais sessões foram encerradas.");
     } catch {
       setPasswordError("Não foi possível conectar ao serviço de identidade.");
     } finally {
@@ -222,7 +216,7 @@ function ProfilePage() {
               )}
 
               {profileSuccess && (
-                <p role="status" className="text-sm text-green-600">
+                <p className="text-sm text-green-600">
                   {profileSuccess}
                 </p>
               )}
@@ -300,15 +294,14 @@ function ProfilePage() {
               )}
 
               {passwordSuccess && (
-                <p role="status" className="text-sm text-green-600">
+                <p className="text-sm text-green-600">
                   {passwordSuccess}
                 </p>
               )}
 
               <div className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
-                Por segurança, ao alterar sua senha, todas as outras sessões
-                da sua conta serão encerradas. A sessão atual permanecerá
-                ativa.
+                Por segurança, ao alterar sua senha, todas as outras sessões da
+                sua conta serão encerradas. A sessão atual permanecerá ativa.
               </div>
 
               <Button type="submit" disabled={passwordPending}>
