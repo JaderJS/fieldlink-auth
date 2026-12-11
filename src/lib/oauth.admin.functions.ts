@@ -1,0 +1,122 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+import { and, eq } from "drizzle-orm";
+
+import { db } from "#/db";
+import { oauthClient } from "#/db/auth-schema";
+import { auth } from "#/lib/auth";
+import { isIdentityAdmin } from "#/lib/identity.admin.server";
+
+const testClient = {
+  name: "Fieldlink Identity OAuth Playground",
+  redirectURI: "http://127.0.0.1:43117/callback",
+};
+
+async function requireIdentityAdmin() {
+  const baseURL = process.env.BETTER_AUTH_URL;
+
+  if (!baseURL) {
+    throw new Error("BETTER_AUTH_URL environment variable is required");
+  }
+
+  const expectedOrigin = new URL(baseURL).origin;
+  const headers = getRequestHeaders();
+
+  const origin = headers.get("origin");
+
+  if (!origin || origin !== expectedOrigin) {
+    throw new Error("Forbidden origin");
+  }
+
+  const session = await auth.api.getSession({ headers });
+
+  if (!session || !isIdentityAdmin(session.user.id)) {
+    throw new Error("Forbidden: identity administrator required");
+  }
+
+  return { headers, session };
+}
+
+export const getOAuthAdminAccess = createServerFn({
+  method: "GET",
+}).handler(async () => {
+  const headers = getRequestHeaders();
+  const session = await auth.api.getSession({ headers });
+
+  return Boolean(session && isIdentityAdmin(session.user.id));
+});
+
+export const createLocalOAuthTestClient = createServerFn({
+  method: "POST",
+}).handler(async () => {
+  const { headers, session } = await requireIdentityAdmin();
+
+  const linkpttResource = process.env.LINKPTT_RESOURCE;
+
+  if (!linkpttResource) {
+    throw new Error("LINKPTT_RESOURCE environment variable is required");
+  }
+
+  // Evita criar cópias do cliente quando a operação é repetida.
+  const [existing] = await db
+    .select({
+      clientId: oauthClient.clientId,
+      disabled: oauthClient.disabled,
+    })
+    .from(oauthClient)
+    .where(
+      and(
+        eq(oauthClient.userId, session.user.id),
+        eq(oauthClient.name, testClient.name),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    if (existing.disabled) {
+      throw new Error(
+        "The existing test client is disabled. Re-enable it before continuing.",
+      );
+    }
+
+    return {
+      clientId: existing.clientId,
+      redirectURI: testClient.redirectURI,
+      reused: true,
+    };
+  }
+
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: testClient.name,
+
+      redirect_uris: [testClient.redirectURI],
+
+      token_endpoint_auth_method: "none",
+      application_type: "native",
+
+      grant_types: ["authorization_code", "refresh_token"],
+
+      response_types: ["code"],
+
+      scope: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "linkptt:access",
+      ].join(" "),
+
+      resources: [linkpttResource],
+
+      require_pkce: true,
+    },
+  });
+
+  return {
+    clientId: client.client_id,
+    redirectURI: testClient.redirectURI,
+    reused: false,
+  };
+});
