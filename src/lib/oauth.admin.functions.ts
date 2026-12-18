@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { and, eq } from "drizzle-orm";
-
+import { env } from "#/config";
 import { db } from "#/db";
 import { oauthClient } from "#/db/auth-schema";
 import { auth } from "#/lib/auth";
@@ -10,6 +10,11 @@ import { isIdentityAdmin } from "#/lib/identity.admin.server";
 const testClient = {
   name: "Fieldlink Identity OAuth Playground",
   redirectURI: "http://127.0.0.1:43117/callback",
+};
+
+const dashboardClient = {
+  name: "LinkPTT Dashboard",
+  redirectURI: "https://linkptt-dashboard.fieldlink.net.br/auth/callback",
 };
 
 async function requireIdentityAdmin() {
@@ -117,6 +122,80 @@ export const createLocalOAuthTestClient = createServerFn({
   return {
     clientId: client.client_id,
     redirectURI: testClient.redirectURI,
+    reused: false,
+  };
+});
+
+export const createLinkPTTDashboardOAuthClient = createServerFn({
+  method: "POST",
+}).handler(async () => {
+  const { headers } = await requireIdentityAdmin();
+
+  const linkpttResource = env.LINKPTT_RESOURCE;
+
+  const [existing] = await db
+    .select({
+      clientId: oauthClient.clientId,
+      disabled: oauthClient.disabled,
+      applicationType: oauthClient.applicationType,
+      tokenEndpointAuthMethod: oauthClient.tokenEndpointAuthMethod,
+      redirectUris: oauthClient.redirectUris,
+    })
+    .from(oauthClient)
+    .where(eq(oauthClient.name, dashboardClient.name))
+    .limit(1);
+
+  if (existing) {
+    if (existing.disabled) {
+      throw new Error(
+        "O cliente existente está desabilitado. Reative-o ou remova-o antes de continuar.",
+      );
+    }
+
+    const validClient =
+      existing.applicationType === "web" &&
+      existing.tokenEndpointAuthMethod === "client_secret_basic" &&
+      existing.redirectUris.includes(dashboardClient.redirectURI);
+
+    if (!validClient) {
+      throw new Error(
+        "Já existe um cliente com esse nome, mas sua configuração é diferente.",
+      );
+    }
+
+    return {
+      clientId: existing.clientId,
+      clientSecret: null,
+      redirectURI: dashboardClient.redirectURI,
+      reused: true,
+    };
+  }
+
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: dashboardClient.name,
+      redirect_uris: [dashboardClient.redirectURI],
+      token_endpoint_auth_method: "client_secret_basic",
+      application_type: "web",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      scope: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "linkptt:access",
+      ].join(" "),
+      resources: [linkpttResource],
+      require_pkce: true,
+    },
+  });
+
+  return {
+    clientId: client.client_id,
+    clientSecret: client.client_secret ?? null,
+    redirectURI: dashboardClient.redirectURI,
     reused: false,
   };
 });

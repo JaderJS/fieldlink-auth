@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   createFileRoute,
@@ -17,6 +18,7 @@ import {
 import { getSession } from "#/lib/auth.functions";
 import {
   createLocalOAuthTestClient,
+  createLinkPTTDashboardOAuthClient,
   getOAuthAdminAccess,
 } from "#/lib/oauth.admin.functions";
 
@@ -37,34 +39,62 @@ export const Route = createFileRoute("/oauth-clients")({
 function OAuthClientsPage() {
   const isAdmin = Route.useLoaderData();
 
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [clientId, setClientId] = useState<string | null>(null);
-  const [redirectURI, setRedirectURI] = useState<string | null>(null);
+  const [testPending, setTestPending] = useState(false);
+  const [testError, setTestError] = useState<string | null>(null);
+  const [testClientId, setTestClientId] = useState<string | null>(null);
+  const [testRedirectURI, setTestRedirectURI] = useState<string | null>(null);
 
-  async function handleCreate() {
-    setPending(true);
-    setError(null);
+  const [dashboardPending, setDashboardPending] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+
+  const [dashboardResult, setDashboardResult] = useState<{
+    clientId: string;
+    clientSecret: string | null;
+    redirectURI: string;
+    reused: boolean;
+  } | null>(null);
+
+  async function handleCreateTestClient() {
+    setTestPending(true);
+    setTestError(null);
 
     try {
       const result = await createLocalOAuthTestClient();
 
-      setClientId(result.clientId);
-      setRedirectURI(result.redirectURI);
+      setTestClientId(result.clientId);
+      setTestRedirectURI(result.redirectURI);
     } catch (cause) {
-      setError(
+      setTestError(
         cause instanceof Error
           ? cause.message
           : "Não foi possível registrar o cliente OAuth.",
       );
     } finally {
-      setPending(false);
+      setTestPending(false);
+    }
+  }
+
+  async function handleCreateDashboardClient() {
+    setDashboardPending(true);
+    setDashboardError(null);
+
+    try {
+      const result = await createLinkPTTDashboardOAuthClient();
+      setDashboardResult(result);
+    } catch (cause) {
+      setDashboardError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível registrar o cliente do Dashboard.",
+      );
+    } finally {
+      setDashboardPending(false);
     }
   }
 
   return (
     <main className="min-h-svh bg-muted/40 p-6">
-      <div className="mx-auto w-full max-w-2xl space-y-6">
+      <div className="mx-auto w-full max-w-3xl space-y-6">
         <div>
           <Link
             to="/account"
@@ -93,86 +123,207 @@ function OAuthClientsPage() {
             </CardHeader>
           </Card>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Cliente de teste</CardTitle>
-              <CardDescription>
-                Registra uma aplicação pública nativa para validar o fluxo
-                Authorization Code com PKCE.
-              </CardDescription>
-            </CardHeader>
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Cliente de teste</CardTitle>
+                <CardDescription>
+                  Registra uma aplicação pública nativa para validar o fluxo
+                  Authorization Code com PKCE.
+                </CardDescription>
+              </CardHeader>
 
-            <CardContent className="space-y-5">
-              <div className="space-y-2 text-sm">
-                <p>
-                  <strong>Nome:</strong> Fieldlink Identity OAuth Playground
-                </p>
-
-                <p>
-                  <strong>Redirect URI:</strong>{" "}
-                  http://127.0.0.1:43117/callback
-                </p>
-
-                <p>
-                  <strong>Autenticação:</strong> Public Client
-                </p>
-
-                <p>
-                  <strong>PKCE:</strong> S256 obrigatório
-                </p>
-              </div>
-
-              <Button
-                onClick={handleCreate}
-                disabled={pending || clientId !== null}
-              >
-                {pending
-                  ? "Registrando..."
-                  : clientId
-                    ? "Cliente registrado"
-                    : "Registrar cliente de teste"}
-              </Button>
-
-              {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-
-              {clientId && (
-                <div className="space-y-3 rounded-md border bg-muted/40 p-4">
-                  <p className="font-medium text-sm">
-                    Cliente registrado com sucesso
+              <CardContent className="space-y-5">
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <strong>Nome:</strong> Fieldlink Identity OAuth Playground
                   </p>
 
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">
-                      Client ID
-                    </p>
+                  <p>
+                    <strong>Redirect URI:</strong>{" "}
+                    http://127.0.0.1:43117/callback
+                  </p>
 
-                    <code className="block break-all text-sm">
-                      {clientId}
-                    </code>
-                  </div>
+                  <p>
+                    <strong>Autenticação:</strong> Public Client
+                  </p>
 
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">
-                      Redirect URI
-                    </p>
-
-                    <code className="block break-all text-sm">
-                      {redirectURI}
-                    </code>
-                  </div>
-
-                  <p className="text-xs text-muted-foreground">
-                    Este cliente é público e não possui client secret.
-                    Sua segurança depende do uso de PKCE.
+                  <p>
+                    <strong>PKCE:</strong> S256 obrigatório
                   </p>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+
+                <Button
+                  onClick={handleCreateTestClient}
+                  disabled={testPending || testClientId !== null}
+                >
+                  {testPending
+                    ? "Registrando..."
+                    : testClientId
+                      ? "Cliente registrado"
+                      : "Registrar cliente de teste"}
+                </Button>
+
+                {testError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {testError}
+                  </p>
+                )}
+
+                {testClientId && (
+                  <div className="space-y-3 rounded-md border bg-muted/40 p-4">
+                    <p className="font-medium text-sm">
+                      Cliente registrado com sucesso
+                    </p>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        Client ID
+                      </p>
+                      <code className="block break-all text-sm">
+                        {testClientId}
+                      </code>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        Redirect URI
+                      </p>
+                      <code className="block break-all text-sm">
+                        {testRedirectURI}
+                      </code>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      Este cliente é público e não possui client secret.
+                      Sua segurança depende do uso de PKCE.
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>LinkPTT Dashboard</CardTitle>
+                <CardDescription>
+                  Registra o Dashboard como uma aplicação web confidencial
+                  autorizada a acessar a API do LinkPTT.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                <div className="space-y-3 text-sm">
+                  <p>
+                    <strong>Application Type:</strong> Web
+                  </p>
+
+                  <p>
+                    <strong>Autenticação:</strong> Client Secret Basic
+                  </p>
+
+                  <p>
+                    <strong>Grant:</strong> Authorization Code + Refresh Token
+                  </p>
+
+                  <p>
+                    <strong>PKCE:</strong> S256 obrigatório
+                  </p>
+
+                  <div className="space-y-1">
+                    <p className="font-medium">Redirect URI</p>
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      https://linkptt-dashboard.fieldlink.net.br/auth/callback
+                    </code>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-medium">Resource</p>
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      https://linkptt.fieldlink.net.br
+                    </code>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-medium">Scopes</p>
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      openid profile email offline_access linkptt:access
+                    </code>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleCreateDashboardClient}
+                  disabled={dashboardPending || dashboardResult !== null}
+                >
+                  {dashboardPending
+                    ? "Registrando..."
+                    : dashboardResult
+                      ? "Cliente já cadastrado"
+                      : "Registrar LinkPTT Dashboard"}
+                </Button>
+
+                {dashboardError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {dashboardError}
+                  </p>
+                )}
+
+                {dashboardResult && (
+                  <div className="space-y-4 rounded-md border bg-muted/40 p-4">
+                    <p className="font-medium text-sm">
+                      {dashboardResult.reused
+                        ? "Cliente existente localizado"
+                        : "Cliente registrado com sucesso"}
+                    </p>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        Client ID
+                      </p>
+                      <code className="block break-all text-sm">
+                        {dashboardResult.clientId}
+                      </code>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">
+                        Redirect URI
+                      </p>
+                      <code className="block break-all text-sm">
+                        {dashboardResult.redirectURI}
+                      </code>
+                    </div>
+
+                    {dashboardResult.clientSecret ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">
+                          Client Secret
+                        </p>
+
+                        <code className="block break-all rounded-md border bg-background p-3 text-sm select-all">
+                          {dashboardResult.clientSecret}
+                        </code>
+
+                        <p className="text-xs text-muted-foreground">
+                          Guarde este segredo em um local seguro. Ele será
+                          necessário na configuração do Dashboard e não será
+                          disponibilizado novamente por esta operação.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        O cliente já existia. O segredo original não pode ser
+                        recuperado por esta operação. Será necessário
+                        realizar uma rotação de credenciais caso ele não
+                        esteja disponível.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         )}
       </div>
     </main>
