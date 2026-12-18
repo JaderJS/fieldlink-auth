@@ -3,13 +3,13 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-
+import { env } from "#/config";
 import { db } from "../db";
 import { isIdentityAdmin } from "./identity.admin.server";
 
-const secret = process.env.BETTER_AUTH_SECRET;
-const baseURL = process.env.BETTER_AUTH_URL;
-const linkpttResource = process.env.LINKPTT_RESOURCE;
+const secret = env.BETTER_AUTH_SECRET; //process.env.BETTER_AUTH_SECRET;
+const baseURL = env.BETTER_AUTH_URL; //process.env.BETTER_AUTH_URL;
+const linkpttResource = env.LINKPTT_RESOURCE; //process.env.LINKPTT_RESOURCE;
 
 if (!linkpttResource) {
   throw new Error("LINKPTT_RESOURCE environment variable is required");
@@ -58,9 +58,7 @@ export const auth = betterAuth({
     oauthProvider({
       loginPage: "/sign-in",
       consentPage: "/consents",
-
       requireOpenId: true,
-
       scopes: [
         "openid",
         "profile",
@@ -68,6 +66,12 @@ export const auth = betterAuth({
         "offline_access",
         "linkptt:access",
       ],
+
+      allowInsecureRedirectUri: (url) =>
+        env.NODE_ENV === "DEVELOPMENT" &&
+        url.protocol === "http:" &&
+        url.origin === "http://localhost:3000" &&
+        url.pathname === "/auth/callback",
 
       resources: [linkpttResource],
 
@@ -82,17 +86,9 @@ export const auth = betterAuth({
         if (!user) {
           return false;
         }
-
         return isIdentityAdmin(user.id);
       },
     }),
     tanstackStartCookies(),
   ],
-});
-
-console.info("[FIELDLINK IDENTITY CONFIG]", {
-  nodeEnv: process.env.NODE_ENV,
-  environmentBaseURL: process.env.BETTER_AUTH_URL,
-  configuredBaseURL: baseURL,
-  configuredIssuer: issuer,
 });

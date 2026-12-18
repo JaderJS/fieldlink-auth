@@ -676,6 +676,9 @@ const server = Bun.serve({
         emailVerified: userInfo.email_verified,
       });
 
+      console.log("\n[LINKPTT_ACCESS_TOKEN]");
+      console.log(currentAccessToken);
+
       console.log("\n[OAUTH FLOW COMPLETED]", {
         authorizationCode: "validated",
         pkce: "validated",
