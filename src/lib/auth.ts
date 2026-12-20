@@ -37,6 +37,10 @@ export const auth = betterAuth({
   secret,
   trustedOrigins,
 
+  onAPIError: {
+    errorURL: "/auth/error",
+  },
+
   database: drizzleAdapter(db, {
     provider: "pg",
     schemaName: "auth",
