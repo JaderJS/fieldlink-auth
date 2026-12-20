@@ -1,9 +1,10 @@
+import { DEVICE_CODE_GRANT_TYPE } from "@better-auth/oauth-provider";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { and, eq } from "drizzle-orm";
 import { env } from "#/config";
 import { db } from "#/db";
-import { oauthClient } from "#/db/auth-schema";
+import { oauthClient, oauthClientResource } from "#/db/auth-schema";
 import { auth } from "#/lib/auth";
 import { isIdentityAdmin } from "#/lib/identity.admin.server";
 
@@ -19,8 +20,20 @@ const dashboardClient = {
 
 const terminalClient = {
   name: "LinkPTT terminal",
-  redirectURI:"https://linkptt-terminal.fieldlink.net.br/auth/callback",
-}
+  redirectURI: "https://linkptt-terminal.fieldlink.net.br/auth/callback",
+};
+
+const mobileClient = {
+  name: "LinkPTT Mobile",
+};
+
+const mobileScopes = [
+  "openid",
+  "profile",
+  "email",
+  "offline_access",
+  "linkptt:access",
+];
 
 async function requireIdentityAdmin() {
   const baseURL = process.env.BETTER_AUTH_URL;
@@ -226,9 +239,7 @@ export const createLinkPTTTerminalOAuthClient = createServerFn({
 
   if (existing) {
     if (existing.disabled) {
-      throw new Error(
-        "O cliente Terminal existente está desabilitado.",
-      );
+      throw new Error("O cliente Terminal existente está desabilitado.");
     }
 
     const validClient =
@@ -275,6 +286,82 @@ export const createLinkPTTTerminalOAuthClient = createServerFn({
     clientId: client.client_id,
     clientSecret: client.client_secret ?? null,
     redirectURI: terminalClient.redirectURI,
+    reused: false,
+  };
+});
+
+export const createLinkPTTMobileOAuthClient = createServerFn({
+  method: "POST",
+}).handler(async () => {
+  const { headers } = await requireIdentityAdmin();
+
+  const linkpttResource = env.LINKPTT_RESOURCE;
+
+  const [existing] = await db
+    .select({
+      clientId: oauthClient.clientId,
+      disabled: oauthClient.disabled,
+      applicationType: oauthClient.applicationType,
+      tokenEndpointAuthMethod: oauthClient.tokenEndpointAuthMethod,
+      redirectUris: oauthClient.redirectUris,
+      grantTypes: oauthClient.grantTypes,
+      scopes: oauthClient.scopes,
+    })
+    .from(oauthClient)
+    .where(eq(oauthClient.name, mobileClient.name))
+    .limit(1);
+
+  if (existing) {
+    if (existing.disabled) {
+      throw new Error("O cliente LinkPTT Mobile está desabilitado.");
+    }
+
+    const registeredResources = await db
+      .select({
+        resourceId: oauthClientResource.resourceId,
+      })
+      .from(oauthClientResource)
+      .where(eq(oauthClientResource.clientId, existing.clientId));
+
+    const validClient =
+      existing.applicationType === "native" &&
+      existing.tokenEndpointAuthMethod === "none" &&
+      existing.redirectUris.length === 0 &&
+      [DEVICE_CODE_GRANT_TYPE, "refresh_token"].every((grant) =>
+        existing.grantTypes?.includes(grant),
+      ) &&
+      mobileScopes.every((scope) => existing.scopes?.includes(scope)) &&
+      registeredResources.some(
+        (resource) => resource.resourceId === linkpttResource,
+      );
+
+    if (!validClient) {
+      throw new Error(
+        "Já existe um cliente LinkPTT Mobile com configuração diferente.",
+      );
+    }
+
+    return {
+      clientId: existing.clientId,
+      reused: true,
+    };
+  }
+
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: mobileClient.name,
+      redirect_uris: [],
+      token_endpoint_auth_method: "none",
+      application_type: "native",
+      grant_types: [DEVICE_CODE_GRANT_TYPE, "refresh_token"],
+      scope: mobileScopes.join(" "),
+      resources: [linkpttResource],
+    },
+  });
+
+  return {
+    clientId: client.client_id,
     reused: false,
   };
 });

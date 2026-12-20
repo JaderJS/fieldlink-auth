@@ -13,6 +13,7 @@ import {
 import { getSession } from "#/lib/auth.functions";
 import {
   createLinkPTTDashboardOAuthClient,
+  createLinkPTTMobileOAuthClient,
   createLinkPTTTerminalOAuthClient,
   createLocalOAuthTestClient,
   getOAuthAdminAccess,
@@ -55,6 +56,13 @@ function OAuthClientsPage() {
     clientId: string;
     clientSecret: string | null;
     redirectURI: string;
+    reused: boolean;
+  } | null>(null);
+
+  const [mobilePending, setMobilePending] = useState(false);
+  const [mobileError, setMobileError] = useState<string | null>(null);
+  const [mobileResult, setMobileResult] = useState<{
+    clientId: string;
     reused: boolean;
   } | null>(null);
 
@@ -111,6 +119,24 @@ function OAuthClientsPage() {
       );
     } finally {
       setTerminalPending(false);
+    }
+  }
+
+  async function handleCreateMobileClient() {
+    setMobilePending(true);
+    setMobileError(null);
+
+    try {
+      const result = await createLinkPTTMobileOAuthClient();
+      setMobileResult(result);
+    } catch (cause) {
+      setMobileError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível registrar o cliente Mobile.",
+      );
+    } finally {
+      setMobilePending(false);
     }
   }
 
@@ -426,6 +452,86 @@ function OAuthClientsPage() {
                         recuperado.
                       </p>
                     )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>LinkPTT Mobile</CardTitle>
+                <CardDescription>
+                  Registra o aplicativo mobile como cliente OAuth público
+                  nativo, utilizando Device Authorization Grant.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <strong>Application Type:</strong> Native
+                  </p>
+
+                  <p>
+                    <strong>Autenticação:</strong> Public Client (none)
+                  </p>
+
+                  <p>
+                    <strong>Grant:</strong> Device Code + Refresh Token
+                  </p>
+
+                  <p>
+                    <strong>Resource:</strong> LinkPTT API
+                  </p>
+
+                  <p>
+                    <strong>Client Secret:</strong> Não utilizado
+                  </p>
+
+                  <div>
+                    <strong>Scopes:</strong>
+                    <code className="mt-1 block break-all rounded-md bg-muted p-2">
+                      openid profile email offline_access linkptt:access
+                    </code>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleCreateMobileClient}
+                  disabled={mobilePending || mobileResult !== null}
+                >
+                  {mobilePending
+                    ? "Registrando..."
+                    : mobileResult
+                      ? "Cliente registrado"
+                      : "Registrar LinkPTT Mobile"}
+                </Button>
+
+                {mobileError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {mobileError}
+                  </p>
+                )}
+
+                {mobileResult && (
+                  <div className="space-y-3 rounded-md border bg-muted/40 p-4">
+                    <p className="font-medium text-sm">
+                      {mobileResult.reused
+                        ? "Cliente existente localizado"
+                        : "Cliente registrado com sucesso"}
+                    </p>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">Client ID</p>
+                      <code className="block break-all text-sm">
+                        {mobileResult.clientId}
+                      </code>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      Este é um cliente público. Não existe Client Secret para
+                      armazenar no aplicativo.
+                    </p>
                   </div>
                 )}
               </CardContent>
