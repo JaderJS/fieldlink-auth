@@ -1,5 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { oauthProvider } from "@better-auth/oauth-provider";
+import {
+  oauthDeviceAuthorization,
+  oauthProvider,
+} from "@better-auth/oauth-provider";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
@@ -93,6 +96,7 @@ export const auth = betterAuth({
         return isIdentityAdmin(user.id);
       },
     }),
+    oauthDeviceAuthorization({ verificationUri: "/device" }),
     tanstackStartCookies(),
   ],
 });

@@ -15,6 +15,13 @@
       "when": 1797014080955,
       "tag": "0001_fearless_ronan",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797804049085,
+      "tag": "0002_wandering_songbird",
+      "breakpoints": true
     }
   ]
 }
