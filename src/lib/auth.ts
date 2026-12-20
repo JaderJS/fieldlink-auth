@@ -25,7 +25,7 @@ if (!baseURL) {
 
 const trustedOrigins =
   process.env.NODE_ENV === "development"
-    ? [baseURL, "http://localhost:2999"]
+    ? [baseURL, "http://localhost:3000"]
     : [baseURL];
 
 const issuer = new URL("/api/auth", baseURL).toString();
