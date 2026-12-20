@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
 import {
   createFileRoute,
   Link,
   redirect,
   useNavigate,
 } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -19,11 +19,39 @@ import { Label } from "#/components/ui/label";
 
 import { getAuthClient } from "#/lib/auth-client";
 
+function getSafeInternalRedirect(path?: string) {
+  if (
+    !path ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    path.includes("\\")
+  ) {
+    return "/account";
+  }
+
+  try {
+    const target = new URL(path, window.location.origin);
+
+    if (target.origin !== window.location.origin) {
+      return "/account";
+    }
+
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return "/account";
+  }
+}
+
 export const Route = createFileRoute("/sign-in")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   component: SignInPage,
 });
 
 function SignInPage() {
+  const { redirect: requestedRedirect } = Route.useSearch();
+
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -37,18 +65,21 @@ function SignInPage() {
     setError(null);
     setPending(true);
 
-    const client = await getAuthClient()
+    const client = await getAuthClient();
     if (!client) {
       setError("O login precisa ser realizado pelo navegador.");
-        return;
+      return;
     }
 
     try {
+      const client = await getAuthClient();
+      const destination = getSafeInternalRedirect(requestedRedirect);
+
       const result = await client.signIn.email({
         email: email.trim().toLowerCase(),
         password,
         rememberMe: true,
-        callbackURL: "/account",
+        callbackURL: destination,
       });
 
       if (result.error) {
@@ -56,7 +87,7 @@ function SignInPage() {
         return;
       }
 
-      await navigate({ to: "/account" });
+      window.location.assign(destination);
     } catch {
       setError("Não foi possível conectar ao serviço de autenticação.");
     } finally {
@@ -74,9 +105,7 @@ function SignInPage() {
 
           <CardTitle className="text-2xl">Bem-vindo de volta</CardTitle>
 
-          <CardDescription>
-            Entre com sua identidade Fieldlink.
-          </CardDescription>
+          <CardDescription>Entre com sua identidade Fieldlink.</CardDescription>
         </CardHeader>
 
         <CardContent>

@@ -12,11 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ConsentsRouteImport } from './routes/consents'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as OauthClientsRouteImport } from './routes/oauth-clients'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SessionsRouteImport } from './routes/sessions'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as DeviceAproveRouteImport } from './routes/device_.aprove'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -32,6 +34,11 @@ const AccountRoute = AccountRouteImport.update({
 const ConsentsRoute = ConsentsRouteImport.update({
   id: '/consents',
   path: '/consents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthClientsRoute = OauthClientsRouteImport.update({
@@ -59,6 +66,11 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeviceAproveRoute = DeviceAproveRouteImport.update({
+  id: '/device_/aprove',
+  path: '/device/aprove',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -69,22 +81,26 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/consents': typeof ConsentsRoute
+  '/device': typeof DeviceRoute
   '/oauth-clients': typeof OauthClientsRoute
   '/profile': typeof ProfileRoute
   '/sessions': typeof SessionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/device/aprove': typeof DeviceAproveRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/consents': typeof ConsentsRoute
+  '/device': typeof DeviceRoute
   '/oauth-clients': typeof OauthClientsRoute
   '/profile': typeof ProfileRoute
   '/sessions': typeof SessionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/device/aprove': typeof DeviceAproveRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -92,11 +108,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/consents': typeof ConsentsRoute
+  '/device': typeof DeviceRoute
   '/oauth-clients': typeof OauthClientsRoute
   '/profile': typeof ProfileRoute
   '/sessions': typeof SessionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/device_/aprove': typeof DeviceAproveRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
@@ -105,33 +123,39 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/consents'
+    | '/device'
     | '/oauth-clients'
     | '/profile'
     | '/sessions'
     | '/sign-in'
     | '/sign-up'
+    | '/device/aprove'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/account'
     | '/consents'
+    | '/device'
     | '/oauth-clients'
     | '/profile'
     | '/sessions'
     | '/sign-in'
     | '/sign-up'
+    | '/device/aprove'
     | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/account'
     | '/consents'
+    | '/device'
     | '/oauth-clients'
     | '/profile'
     | '/sessions'
     | '/sign-in'
     | '/sign-up'
+    | '/device_/aprove'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -139,11 +163,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   ConsentsRoute: typeof ConsentsRoute
+  DeviceRoute: typeof DeviceRoute
   OauthClientsRoute: typeof OauthClientsRoute
   ProfileRoute: typeof ProfileRoute
   SessionsRoute: typeof SessionsRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  DeviceAproveRoute: typeof DeviceAproveRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -168,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/consents'
       fullPath: '/consents'
       preLoaderRoute: typeof ConsentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth-clients': {
@@ -205,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/device_/aprove': {
+      id: '/device_/aprove'
+      path: '/device/aprove'
+      fullPath: '/device/aprove'
+      preLoaderRoute: typeof DeviceAproveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -219,11 +259,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   ConsentsRoute: ConsentsRoute,
+  DeviceRoute: DeviceRoute,
   OauthClientsRoute: OauthClientsRoute,
   ProfileRoute: ProfileRoute,
   SessionsRoute: SessionsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  DeviceAproveRoute: DeviceAproveRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
