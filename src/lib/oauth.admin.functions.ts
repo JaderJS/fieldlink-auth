@@ -17,6 +17,11 @@ const dashboardClient = {
   redirectURI: "https://linkptt-dashboard.fieldlink.net.br/auth/callback",
 };
 
+const terminalClient = {
+  name: "LinkPTT terminal",
+  redirectURI:"https://linkptt-terminal.fieldlink.net.br/auth/callback",
+}
+
 async function requireIdentityAdmin() {
   const baseURL = process.env.BETTER_AUTH_URL;
 
@@ -196,6 +201,80 @@ export const createLinkPTTDashboardOAuthClient = createServerFn({
     clientId: client.client_id,
     clientSecret: client.client_secret ?? null,
     redirectURI: dashboardClient.redirectURI,
+    reused: false,
+  };
+});
+
+export const createLinkPTTTerminalOAuthClient = createServerFn({
+  method: "POST",
+}).handler(async () => {
+  const { headers } = await requireIdentityAdmin();
+
+  const linkpttResource = env.LINKPTT_RESOURCE;
+
+  const [existing] = await db
+    .select({
+      clientId: oauthClient.clientId,
+      disabled: oauthClient.disabled,
+      applicationType: oauthClient.applicationType,
+      tokenEndpointAuthMethod: oauthClient.tokenEndpointAuthMethod,
+      redirectUris: oauthClient.redirectUris,
+    })
+    .from(oauthClient)
+    .where(eq(oauthClient.name, terminalClient.name))
+    .limit(1);
+
+  if (existing) {
+    if (existing.disabled) {
+      throw new Error(
+        "O cliente Terminal existente está desabilitado.",
+      );
+    }
+
+    const validClient =
+      existing.applicationType === "web" &&
+      existing.tokenEndpointAuthMethod === "client_secret_basic" &&
+      existing.redirectUris.includes(terminalClient.redirectURI);
+
+    if (!validClient) {
+      throw new Error(
+        "Já existe um cliente Terminal com configuração diferente.",
+      );
+    }
+
+    return {
+      clientId: existing.clientId,
+      clientSecret: null,
+      redirectURI: terminalClient.redirectURI,
+      reused: true,
+    };
+  }
+
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: terminalClient.name,
+      redirect_uris: [terminalClient.redirectURI],
+      token_endpoint_auth_method: "client_secret_basic",
+      application_type: "web",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      scope: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "linkptt:access",
+      ].join(" "),
+      resources: [linkpttResource],
+      require_pkce: true,
+    },
+  });
+
+  return {
+    clientId: client.client_id,
+    clientSecret: client.client_secret ?? null,
+    redirectURI: terminalClient.redirectURI,
     reused: false,
   };
 });

@@ -1,10 +1,5 @@
-
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  createFileRoute,
-  Link,
-  redirect,
-} from "@tanstack/react-router";
 
 import { Button } from "#/components/ui/button";
 import {
@@ -17,8 +12,9 @@ import {
 
 import { getSession } from "#/lib/auth.functions";
 import {
-  createLocalOAuthTestClient,
   createLinkPTTDashboardOAuthClient,
+  createLinkPTTTerminalOAuthClient,
+  createLocalOAuthTestClient,
   getOAuthAdminAccess,
 } from "#/lib/oauth.admin.functions";
 
@@ -46,8 +42,16 @@ function OAuthClientsPage() {
 
   const [dashboardPending, setDashboardPending] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
-
   const [dashboardResult, setDashboardResult] = useState<{
+    clientId: string;
+    clientSecret: string | null;
+    redirectURI: string;
+    reused: boolean;
+  } | null>(null);
+
+  const [terminalPending, setTerminalPending] = useState(false);
+  const [terminalError, setTerminalError] = useState<string | null>(null);
+  const [terminalResult, setTerminalResult] = useState<{
     clientId: string;
     clientSecret: string | null;
     redirectURI: string;
@@ -92,6 +96,24 @@ function OAuthClientsPage() {
     }
   }
 
+  async function handleCreateTerminalClient() {
+    setTerminalPending(true);
+    setTerminalError(null);
+
+    try {
+      const result = await createLinkPTTTerminalOAuthClient();
+      setTerminalResult(result);
+    } catch (cause) {
+      setTerminalError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível registrar o cliente Terminal.",
+      );
+    } finally {
+      setTerminalPending(false);
+    }
+  }
+
   return (
     <main className="min-h-svh bg-muted/40 p-6">
       <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -108,8 +130,8 @@ function OAuthClientsPage() {
           </h1>
 
           <p className="mt-2 text-muted-foreground">
-            Gerenciamento das aplicações autorizadas a utilizar o
-            Fieldlink Identity.
+            Gerenciamento das aplicações autorizadas a utilizar o Fieldlink
+            Identity.
           </p>
         </div>
 
@@ -177,9 +199,7 @@ function OAuthClientsPage() {
                     </p>
 
                     <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">
-                        Client ID
-                      </p>
+                      <p className="text-xs text-muted-foreground">Client ID</p>
                       <code className="block break-all text-sm">
                         {testClientId}
                       </code>
@@ -195,8 +215,8 @@ function OAuthClientsPage() {
                     </div>
 
                     <p className="text-xs text-muted-foreground">
-                      Este cliente é público e não possui client secret.
-                      Sua segurança depende do uso de PKCE.
+                      Este cliente é público e não possui client secret. Sua
+                      segurança depende do uso de PKCE.
                     </p>
                   </div>
                 )}
@@ -278,9 +298,7 @@ function OAuthClientsPage() {
                     </p>
 
                     <div className="space-y-1">
-                      <p className="text-xs text-muted-foreground">
-                        Client ID
-                      </p>
+                      <p className="text-xs text-muted-foreground">Client ID</p>
                       <code className="block break-all text-sm">
                         {dashboardResult.clientId}
                       </code>
@@ -297,9 +315,7 @@ function OAuthClientsPage() {
 
                     {dashboardResult.clientSecret ? (
                       <div className="space-y-2">
-                        <p className="text-sm font-medium">
-                          Client Secret
-                        </p>
+                        <p className="text-sm font-medium">Client Secret</p>
 
                         <code className="block break-all rounded-md border bg-background p-3 text-sm select-all">
                           {dashboardResult.clientSecret}
@@ -314,9 +330,100 @@ function OAuthClientsPage() {
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         O cliente já existia. O segredo original não pode ser
-                        recuperado por esta operação. Será necessário
-                        realizar uma rotação de credenciais caso ele não
-                        esteja disponível.
+                        recuperado por esta operação. Será necessário realizar
+                        uma rotação de credenciais caso ele não esteja
+                        disponível.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>LinkPTT Terminal</CardTitle>
+                <CardDescription>
+                  Registra o Terminal como uma aplicação web confidencial
+                  autorizada a acessar a API do LinkPTT.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <strong>Application Type:</strong> Web
+                  </p>
+
+                  <p>
+                    <strong>Autenticação:</strong> Client Secret Basic
+                  </p>
+
+                  <p>
+                    <strong>Grant:</strong> Authorization Code + Refresh Token
+                  </p>
+
+                  <p>
+                    <strong>PKCE:</strong> S256 obrigatório
+                  </p>
+
+                  <div>
+                    <strong>Redirect URI:</strong>
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      https://linkptt-terminal.fieldlink.net.br/auth/callback
+                    </code>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleCreateTerminalClient}
+                  disabled={terminalPending || terminalResult !== null}
+                >
+                  {terminalPending
+                    ? "Registrando..."
+                    : terminalResult
+                      ? "Cliente registrado"
+                      : "Registrar LinkPTT Terminal"}
+                </Button>
+
+                {terminalError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {terminalError}
+                  </p>
+                )}
+
+                {terminalResult && (
+                  <div className="space-y-3 rounded-md border bg-muted/40 p-4">
+                    <p className="font-medium">
+                      {terminalResult.reused
+                        ? "Cliente existente localizado"
+                        : "Cliente registrado com sucesso"}
+                    </p>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground">Client ID</p>
+                      <code className="block break-all">
+                        {terminalResult.clientId}
+                      </code>
+                    </div>
+
+                    {terminalResult.clientSecret ? (
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          Client Secret
+                        </p>
+                        <code className="block break-all rounded-md border bg-background p-3">
+                          {terminalResult.clientSecret}
+                        </code>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Salve este segredo agora. Ele não será exibido
+                          novamente.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        O cliente já existia. O segredo original não pode ser
+                        recuperado.
                       </p>
                     )}
                   </div>

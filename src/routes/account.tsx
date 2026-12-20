@@ -15,9 +15,8 @@ import {
   CardTitle,
 } from "#/components/ui/card";
 import { Separator } from "#/components/ui/separator";
-
-import { getAuthClient } from "#/lib/auth-client";
 import { getSession } from "#/lib/auth.functions";
+import { getAuthClient } from "#/lib/auth-client";
 
 export const Route = createFileRoute("/account")({
   beforeLoad: async () => {
@@ -112,6 +111,16 @@ function AccountPage() {
             className="flex items-center justify-between rounded-md border p-3 text-sm font-medium transition-colors hover:bg-muted"
           >
             <span>Aplicações autorizadas</span>
+            <span aria-hidden="true">→</span>
+          </Link>
+
+          <Separator />
+
+          <Link
+            to="/oauth-clients"
+            className="flex items-center justify-between rounded-md border p-3 text-sm font-medium transition-colors hover:bg-muted"
+          >
+            <span>Gerenciar chaves oAuth</span>
             <span aria-hidden="true">→</span>
           </Link>
 
