@@ -25,6 +25,7 @@ const terminalClient = {
 
 const mobileClient = {
   name: "LinkPTT Mobile",
+  redirectURI: "linkptt://oauth/callback",
 };
 
 const mobileScopes = [
@@ -326,7 +327,7 @@ export const createLinkPTTMobileOAuthClient = createServerFn({
     const validClient =
       existing.applicationType === "native" &&
       existing.tokenEndpointAuthMethod === "none" &&
-      existing.redirectUris.length === 0 &&
+      existing.redirectUris.includes(mobileClient.redirectURI) &&
       [DEVICE_CODE_GRANT_TYPE, "refresh_token"].every((grant) =>
         existing.grantTypes?.includes(grant),
       ) &&
@@ -351,7 +352,7 @@ export const createLinkPTTMobileOAuthClient = createServerFn({
     headers,
     body: {
       client_name: mobileClient.name,
-      redirect_uris: [],
+      redirect_uris: [mobileClient.redirectURI],
       token_endpoint_auth_method: "none",
       application_type: "native",
       grant_types: [DEVICE_CODE_GRANT_TYPE, "refresh_token"],
