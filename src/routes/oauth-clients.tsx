@@ -161,10 +161,11 @@ function OAuthClientsPage() {
       const result = await createFieldlinkWebOAuthClient();
       setFieldlinkResult(result);
     } catch (cause) {
+      const message = cause instanceof Error ? cause.message.trim() : "";
+
       setFieldlinkError(
-        cause instanceof Error
-          ? cause.message
-          : "Não foi possível registrar o cliente Fieldlink Web.",
+        message ||
+          "Falha ao registrar o cliente Fieldlink Web. Confira o log do servidor Identity.",
       );
     } finally {
       setFieldlinkPending(false);
