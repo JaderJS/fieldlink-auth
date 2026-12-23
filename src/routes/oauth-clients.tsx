@@ -12,6 +12,7 @@ import {
 
 import { getSession } from "#/lib/auth.functions";
 import {
+  createFieldlinkWebOAuthClient,
   createLinkPTTDashboardOAuthClient,
   createLinkPTTMobileOAuthClient,
   createLinkPTTTerminalOAuthClient,
@@ -24,7 +25,10 @@ export const Route = createFileRoute("/oauth-clients")({
     const session = await getSession();
 
     if (!session) {
-      throw redirect({ to: "/sign-in" });
+      throw redirect({
+        to: "/sign-in",
+        search: { redirect: "/oauth-clients" },
+      });
     }
   },
 
@@ -63,6 +67,15 @@ function OAuthClientsPage() {
   const [mobileError, setMobileError] = useState<string | null>(null);
   const [mobileResult, setMobileResult] = useState<{
     clientId: string;
+    reused: boolean;
+  } | null>(null);
+
+  const [fieldlinkPending, setFieldlinkPending] = useState(false);
+  const [fieldlinkError, setFieldlinkError] = useState<string | null>(null);
+  const [fieldlinkResult, setFieldlinkResult] = useState<{
+    clientId: string;
+    clientSecret: string | null;
+    redirectURIs: string[];
     reused: boolean;
   } | null>(null);
 
@@ -137,6 +150,24 @@ function OAuthClientsPage() {
       );
     } finally {
       setMobilePending(false);
+    }
+  }
+
+  async function handleCreateFieldlinkClient() {
+    setFieldlinkPending(true);
+    setFieldlinkError(null);
+
+    try {
+      const result = await createFieldlinkWebOAuthClient();
+      setFieldlinkResult(result);
+    } catch (cause) {
+      setFieldlinkError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível registrar o cliente Fieldlink Web.",
+      );
+    } finally {
+      setFieldlinkPending(false);
     }
   }
 
@@ -532,6 +563,120 @@ function OAuthClientsPage() {
                       Este é um cliente público. Não existe Client Secret para
                       armazenar no aplicativo.
                     </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Fieldlink Web</CardTitle>
+                <CardDescription>
+                  Registra o frontend Fieldlink como uma aplicação web
+                  confidencial, utilizando o Identity Provider central.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <strong>Application Type:</strong> Web
+                  </p>
+
+                  <p>
+                    <strong>Autenticação:</strong> Client Secret Basic
+                  </p>
+
+                  <p>
+                    <strong>Grant:</strong> Authorization Code + Refresh Token
+                  </p>
+
+                  <p>
+                    <strong>PKCE:</strong> S256 obrigatório
+                  </p>
+
+                  <div className="space-y-1">
+                    <strong>Redirect URIs:</strong>
+
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      https://app.fieldlink.net.br/auth/callback
+                    </code>
+
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      http://localhost:3000/auth/callback
+                    </code>
+                  </div>
+
+                  <div className="space-y-1">
+                    <strong>Resource:</strong>
+
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      https://server.fieldlink.net.br
+                    </code>
+                  </div>
+
+                  <div className="space-y-1">
+                    <strong>Scopes:</strong>
+
+                    <code className="block break-all rounded-md bg-muted p-2">
+                      openid profile email offline_access fieldlink:access
+                    </code>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleCreateFieldlinkClient}
+                  disabled={fieldlinkPending || fieldlinkResult !== null}
+                >
+                  {fieldlinkPending
+                    ? "Registrando..."
+                    : fieldlinkResult
+                      ? "Cliente registrado"
+                      : "Registrar Fieldlink Web"}
+                </Button>
+
+                {fieldlinkError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {fieldlinkError}
+                  </p>
+                )}
+
+                {fieldlinkResult && (
+                  <div className="space-y-4 rounded-md border bg-muted/40 p-4">
+                    <p className="font-medium text-sm">
+                      {fieldlinkResult.reused
+                        ? "Cliente existente localizado"
+                        : "Cliente registrado com sucesso"}
+                    </p>
+
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">Client ID</p>
+                      <code className="block break-all text-sm select-all">
+                        {fieldlinkResult.clientId}
+                      </code>
+                    </div>
+
+                    {fieldlinkResult.clientSecret ? (
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium">Client Secret</p>
+
+                        <code className="block break-all rounded-md border bg-background p-3 text-sm select-all">
+                          {fieldlinkResult.clientSecret}
+                        </code>
+
+                        <p className="text-xs text-muted-foreground">
+                          Salve este segredo agora. Ele será exibido somente
+                          nesta criação e não poderá ser recuperado por esta
+                          operação.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        O cliente já existia. O segredo original não pode ser
+                        recuperado. Será necessário rotacionar as credenciais
+                        caso elas não estejam disponíveis.
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>
