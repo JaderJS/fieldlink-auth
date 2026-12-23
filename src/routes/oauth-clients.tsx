@@ -161,6 +161,8 @@ function OAuthClientsPage() {
       const result = await createFieldlinkWebOAuthClient();
       setFieldlinkResult(result);
     } catch (cause) {
+      console.error("[OAuth] Erro ao registrar Fieldlink Web:", cause);
+
       const message = cause instanceof Error ? cause.message.trim() : "";
 
       setFieldlinkError(
