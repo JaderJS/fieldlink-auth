@@ -36,6 +36,26 @@ const mobileScopes = [
   "linkptt:access",
 ];
 
+const fieldlinkWebClient = {
+  name: "Fieldlink Web",
+  redirectURIs: [
+    "https://app.fieldlink.net.br/auth/callback",
+    "http://localhost:3000/auth/callback",
+  ],
+  scopes: ["openid", "profile", "email", "offline_access", "fieldlink:access"],
+  grantTypes: ["authorization_code", "refresh_token"],
+};
+
+function hasExactValues(
+  actual: string[] | null | undefined,
+  expected: string[],
+) {
+  if (!actual || actual.length !== expected.length) {
+    return false;
+  }
+  return expected.every((v) => actual.includes(v));
+}
+
 async function requireIdentityAdmin() {
   const baseURL = process.env.BETTER_AUTH_URL;
 
@@ -363,6 +383,87 @@ export const createLinkPTTMobileOAuthClient = createServerFn({
 
   return {
     clientId: client.client_id,
+    reused: false,
+  };
+});
+
+export const createFieldlinkWebOAuthClient = createServerFn({
+  method: "POST",
+}).handler(async () => {
+  const { headers } = await requireIdentityAdmin();
+
+  const fieldlinkResource = env.FIELDLINK_RESOURCE;
+
+  const [existing] = await db
+    .select({
+      clientId: oauthClient.clientId,
+      disabled: oauthClient.disabled,
+      applicationType: oauthClient.applicationType,
+      tokenEndpointAuthMethod: oauthClient.tokenEndpointAuthMethod,
+      redirectUris: oauthClient.redirectUris,
+      grantTypes: oauthClient.grantTypes,
+      responseTypes: oauthClient.responseTypes,
+      scopes: oauthClient.scopes,
+      requirePKCE: oauthClient.requirePKCE,
+    })
+    .from(oauthClient)
+    .where(eq(oauthClient.name, fieldlinkWebClient.name))
+    .limit(1);
+
+  if (existing) {
+    if (existing.disabled) {
+      throw new Error("O cliente Fieldlink Web está desabilitado");
+    }
+
+    const registeredResources = await db
+      .select({ resourceId: oauthClientResource.resourceId })
+      .from(oauthClientResource)
+      .where(eq(oauthClientResource.clientId, existing.clientId));
+
+    const validClient =
+      existing.applicationType === "web" &&
+      existing.tokenEndpointAuthMethod === "client_secret_basic" &&
+      existing.requirePKCE === true &&
+      hasExactValues(existing.redirectUris, fieldlinkWebClient.redirectURIs) &&
+      hasExactValues(existing.grantTypes, fieldlinkWebClient.grantTypes) &&
+      hasExactValues(existing.responseTypes, ["code"]) &&
+      hasExactValues(existing.scopes, fieldlinkWebClient.scopes) &&
+      registeredResources.length === 1 &&
+      registeredResources[0]?.resourceId === fieldlinkResource;
+
+    if (!validClient) {
+      throw new Error(
+        "Já existe um cliente fieldlink web com configuração diferente.",
+      );
+    }
+
+    return {
+      clientId: existing.clientId,
+      clientSecret: null,
+      requirectURIs: fieldlinkWebClient.redirectURIs,
+      reused: true,
+    };
+  }
+
+  const client = await auth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: fieldlinkWebClient.name,
+      redirect_uris: fieldlinkWebClient.redirectURIs,
+      token_endpoint_auth_method: "client_secret_basic",
+      application_type: "web",
+      grant_types: fieldlinkWebClient.grantTypes,
+      response_types: ["code"],
+      scope: fieldlinkWebClient.scopes.join(" "),
+      resources: [fieldlinkResource],
+      require_pkce: true,
+    },
+  });
+
+  return {
+    clientId: client.client_id,
+    clientSecret: client.client_secret ?? null,
+    redirectURIs: fieldlinkWebClient.redirectURIs,
     reused: false,
   };
 });
