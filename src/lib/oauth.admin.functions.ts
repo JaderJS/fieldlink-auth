@@ -440,7 +440,7 @@ export const createFieldlinkWebOAuthClient = createServerFn({
     return {
       clientId: existing.clientId,
       clientSecret: null,
-      requirectURIs: fieldlinkWebClient.redirectURIs,
+      redirectURIs: fieldlinkWebClient.redirectURIs,
       reused: true,
     };
   }
