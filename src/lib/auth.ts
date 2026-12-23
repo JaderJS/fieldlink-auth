@@ -13,6 +13,7 @@ import { isIdentityAdmin } from "./identity.admin.server";
 const secret = env.BETTER_AUTH_SECRET; //process.env.BETTER_AUTH_SECRET;
 const baseURL = env.BETTER_AUTH_URL; //process.env.BETTER_AUTH_URL;
 const linkpttResource = env.LINKPTT_RESOURCE; //process.env.LINKPTT_RESOURCE;
+const fieldlinkResource = env.FIELDLINK_RESOURCE;
 
 if (!linkpttResource) {
   throw new Error("LINKPTT_RESOURCE environment variable is required");
@@ -72,6 +73,7 @@ export const auth = betterAuth({
         "email",
         "offline_access",
         "linkptt:access",
+        "fieldlink:access",
       ],
 
       allowInsecureRedirectUri: (url) =>
@@ -80,7 +82,21 @@ export const auth = betterAuth({
         url.origin === "http://localhost:3000" &&
         url.pathname === "/auth/callback",
 
-      resources: [linkpttResource],
+      resources: [
+        linkpttResource,
+        {
+          identifier: fieldlinkResource,
+          name: "Fieldlink API",
+          allowedScopes: [
+            "openid",
+            "profile",
+            "email",
+            "offline_access",
+            "fieldlink:access",
+          ],
+          accessTokenTtl: 300,
+        },
+      ],
 
       // Clientes serão cadastrados administrativamente.
       allowDynamicClientRegistration: false,

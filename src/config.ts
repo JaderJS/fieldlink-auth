@@ -3,6 +3,8 @@ import z from "zod";
 const env = z
   .object({
     LINKPTT_RESOURCE: z.url(),
+    FIELDLINK_RESOURCE: z.url(),
+
     NODE_ENV: z
       .enum(["development", "production"])
       .transform((arg) => arg.toUpperCase())
