@@ -76,11 +76,17 @@ export const auth = betterAuth({
         "fieldlink:access",
       ],
 
+      // allowInsecureRedirectUri: (url) =>
+      //   env.NODE_ENV === "DEVELOPMENT" &&
+      //   url.protocol === "http:" &&
+      //   url.origin === "http://localhost:3000" &&
+      //   url.pathname === "/auth/callback",
       allowInsecureRedirectUri: (url) =>
-        env.NODE_ENV === "DEVELOPMENT" &&
         url.protocol === "http:" &&
         url.origin === "http://localhost:3000" &&
-        url.pathname === "/auth/callback",
+        url.pathname === "/auth/callback" &&
+        url.search === "" &&
+        url.hash === "",
 
       resources: [
         linkpttResource,
